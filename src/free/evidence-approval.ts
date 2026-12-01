@@ -1,5 +1,5 @@
 import type { Career } from "../types";
-import type { PreparedEvidenceImport } from "./evidence-import";
+import type { EvidenceCareerMatch, PreparedEvidenceImport } from "./evidence-import";
 import { approvedEvidenceArchives, approvedEvidenceDocumentArchives, approvedEvidenceNewCareerArchives, approvedEvidenceDetailArchives, approvedEvidenceLinkArchives, approvedEvidenceTitleMatchArchives } from "./evidence-approvals";
 
 /** A URL parameter or a flag inside an imported ZIP cannot grant approval. */
@@ -15,7 +15,7 @@ export async function evidenceImportApproval(file: File): Promise<{ allowNewCare
   // Conflicting policies cannot broaden a document-only approval.
   if (documentOnly && (allowNewCareers || allowCareerDetails || allowLinkCorrections || titleMatch || approvedEvidenceArchives.includes(fingerprint))) return null;
   // A title-match approval only attaches originals; it cannot combine with other powers.
-  if (titleMatch && (allowNewCareers || allowCareerDetails || allowLinkCorrections || approvedEvidenceArchives.includes(fingerprint))) return null;
+  if (titleMatch && (allowNewCareers || allowLinkCorrections || approvedEvidenceArchives.includes(fingerprint))) return null;
   return documentOnly || titleMatch || allowNewCareers || allowCareerDetails || allowLinkCorrections || approvedEvidenceArchives.includes(fingerprint)
     ? { allowNewCareers, allowCareerDetails, allowLinkCorrections, documentOnly, titleMatch } : null;
 }
@@ -33,10 +33,17 @@ export function sameEvidenceCareer(before: Pick<Career, "id" | "title" | "startD
 
 /** The one current career with the same title (NFKC, ignoring spaces and
  * separators) and the same start year; anything else is ambiguous. */
-function titleMatchedCareer(before: Career, current: Career[]): Career | null {
-  const title = identity(before.title.normalize("NFKC")), year = before.startDate?.slice(0, 4);
+function titleMatchedCareer(before: Career, current: Career[], match?: EvidenceCareerMatch): Career | null {
+  const fold = (value: string) => identity(value.normalize("NFKC"));
+  if (match) {
+    const words = match.titleIncludes.map(fold);
+    if (words.some(word => !word)) return null;
+    const found = current.filter(career => career.startDate?.slice(0, 4) === match.year && words.every(word => fold(career.title).includes(word)));
+    return found.length === 1 ? found[0] : null;
+  }
+  const title = fold(before.title), year = before.startDate?.slice(0, 4);
   if (!title || !/^\d{4}$/.test(year || "")) return null;
-  const matches = current.filter(career => identity(career.title.normalize("NFKC")) === title && career.startDate?.slice(0, 4) === year);
+  const matches = current.filter(career => fold(career.title) === title && career.startDate?.slice(0, 4) === year);
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -49,7 +56,7 @@ function sameNewCareer(before: Career, now: Career) {
     && (a === b || a.length < b.length && b.startsWith(a + "-") || b.length < a.length && a.startsWith(b + "-"));
 }
 
-export interface AutomaticEvidencePlan { links: Record<string, string[]>; newCareerIds: string[] }
+export interface AutomaticEvidencePlan { links: Record<string, string[]>; newCareerIds: string[]; careerTargets?: Record<string, string> }
 
 /** Only separately approved new proposals may be created. Matching itself never
  * changes fields; exact semantic matches reuse their current IDs. */
@@ -57,8 +64,10 @@ export function automaticEvidencePlan(prepared: PreparedEvidenceImport, current:
   const proposed = new Set(prepared.newCareerIds ?? []);
   if ((!allowNewCareers && proposed.size) || !prepared.documents.length) return null;
   if (titleMatch) {
-    if (documentOnly || allowNewCareers || allowCareerDetails || proposed.size
-      || prepared.careerDetails?.length || prepared.linkCorrections?.length) return null;
+    // Approved details may follow the matched career; titles are never renamed this way.
+    if (documentOnly || allowNewCareers || proposed.size || prepared.linkCorrections?.length
+      || (prepared.careerDetails?.length && !allowCareerDetails) || prepared.careerDetails?.some(item => item.title)) return null;
+    const careerTargets: Record<string, string> = {};
     const archivedCareers = new Map(prepared.careers.map(career => [career.id, career]));
     const titleLinks: Record<string, string[]> = {};
     for (const document of prepared.documents) {
@@ -66,13 +75,15 @@ export function automaticEvidencePlan(prepared: PreparedEvidenceImport, current:
       const targets: string[] = [];
       for (const id of document.recordIds) {
         const before = archivedCareers.get(id);
-        const match = before ? titleMatchedCareer(before, current) : null;
-        if (!match) return null;
+        const match = before ? titleMatchedCareer(before, current, prepared.careerMatches?.find(item => item.careerId === id)) : null;
+        if (!match || careerTargets[id] && careerTargets[id] !== match.id) return null;
+        careerTargets[id] = match.id;
         targets.push(match.id);
       }
       titleLinks[document.id] = [...new Set(targets)];
     }
-    return { links: titleLinks, newCareerIds: [] };
+    if (prepared.careerDetails?.some(item => !careerTargets[item.careerId])) return null;
+    return { links: titleLinks, newCareerIds: [], careerTargets };
   }
   if (documentOnly) {
     if (allowNewCareers || allowCareerDetails || prepared.careers.length || proposed.size

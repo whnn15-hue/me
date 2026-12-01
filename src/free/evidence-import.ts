@@ -27,7 +27,11 @@ export interface PreparedEvidenceImport {
   newCareerIds?: string[];
   careerDetails?: EvidenceCareerDetails[];
   linkCorrections?: EvidenceLinkCorrection[];
+  /** Used only under a title-match approval: find the one current career of that
+   * year whose title contains every keyword, when the exact title is unknown. */
+  careerMatches?: EvidenceCareerMatch[];
 }
+export interface EvidenceCareerMatch { careerId: string; year: string; titleIncludes: string[] }
 export interface EvidenceImportProgress {
   phase: "validating" | "uploading" | "saving" | "done";
   completed: number;
@@ -138,6 +142,21 @@ function metadataSize(careers: Career[], documents: DocumentRecord[]) {
     throw new Error("가져온 뒤의 경력, 공문 목록이 백업 용량 한도인 5 MB를 초과합니다.");
 }
 
+function readCareerMatches(value: unknown, careers: Career[]): EvidenceCareerMatch[] {
+  const invalid = (): never => { throw new Error("증빙의 이력 찾기 정보가 올바르지 않습니다."); };
+  if (!Array.isArray(value) || !value.length || value.length > careers.length) return invalid();
+  const seen = new Set<string>();
+  return value.map(raw => {
+    if (!plainObject(raw) || Object.keys(raw).some(key => !["careerId", "year", "titleIncludes"].includes(key))
+      || typeof raw.careerId !== "string" || !careers.some(career => career.id === raw.careerId) || seen.has(raw.careerId)
+      || typeof raw.year !== "string" || !/^\d{4}$/.test(raw.year)
+      || !Array.isArray(raw.titleIncludes) || !raw.titleIncludes.length || raw.titleIncludes.length > 4
+      || raw.titleIncludes.some(word => typeof word !== "string" || !word.trim() || word.length > 40)) return invalid();
+    seen.add(raw.careerId);
+    return { careerId: raw.careerId, year: raw.year, titleIncludes: [...raw.titleIncludes] };
+  });
+}
+
 /** Validate the ordinary ZIP/CRC/SHA schema before reading its additive marker. */
 export async function readEvidenceImportFile(
   file: File,
@@ -166,6 +185,7 @@ export async function readEvidenceImportFile(
     ...(marker.newCareerIds === undefined ? {} : { newCareerIds: suggestedIds }),
     ...(marker.careerDetails === undefined ? {} : { careerDetails: readEvidenceDetails(marker.careerDetails, restored.careers, restored.documents) }),
     ...(marker.linkCorrections === undefined ? {} : { linkCorrections: readLinkCorrections(marker.linkCorrections, restored.documents) }),
+    ...(marker.careerMatches === undefined ? {} : { careerMatches: readCareerMatches(marker.careerMatches, restored.careers) }),
   };
 }
 
@@ -194,7 +214,7 @@ export async function applyEvidenceImport(
   const automaticDocumentsOnly = options.automaticDocumentsOnly === true;
   const automaticTitleMatch = options.allowAutomaticTitleMatch === true;
   if (automaticTitleMatch && (!options.requireMatchingCareerDetails || automaticDocumentsOnly || allowAutomaticNewCareers
-    || options.allowAutomaticCareerDetails || options.allowAutomaticLinkCorrections))
+    || options.allowAutomaticLinkCorrections))
     throw new Error("기존 이력 제목으로 연결하도록 승인된 묶음은 다른 변경을 함께 할 수 없습니다.");
   const requestedDetails = readEvidenceDetails(prepared.careerDetails, prepared.careers, prepared.documents);
   const requestedCorrections = readLinkCorrections(prepared.linkCorrections, prepared.documents);
@@ -207,7 +227,7 @@ export async function applyEvidenceImport(
   if (requestedCorrections.length && !(options.requireMatchingCareerDetails && options.allowAutomaticLinkCorrections === true))
     throw new Error("이 증빙 묶음은 연결 수정 승인이 필요합니다. 승인된 최신 연결 링크를 사용해 주세요.");
   // Snapshot before awaits; an ordinary import can never opt itself into updates.
-  const approvedDetails = options.requireMatchingCareerDetails && options.allowAutomaticCareerDetails === true ? requestedDetails : [];
+  let approvedDetails = options.requireMatchingCareerDetails && options.allowAutomaticCareerDetails === true ? requestedDetails : [];
   const automaticInput: PreparedEvidenceImport | null = options.requireMatchingCareerDetails ? {
     ...prepared, careers: prepared.careers.map(item => normalizeCareer(item)), newCareerIds: [...suggestedIds],
     careerDetails: approvedDetails,
@@ -263,6 +283,8 @@ export async function applyEvidenceImport(
       throw new Error("연결 대상 이력이 변경되어 자동 저장을 멈췄습니다. 최신 연결 내용을 확인해 주세요.");
     // A record added in another tab between review and save is reused here.
     for (const item of incoming) item.links = plan.links[item.document.id];
+    // A title-matched career has a different live ID; approved details follow it.
+    if (automaticTitleMatch) approvedDetails = approvedDetails.map(item => ({ ...item, careerId: plan.careerTargets?.[item.careerId] ?? item.careerId }));
     approvedCareers = plan.newCareerIds.map(id => normalizeCareer({
       ...automaticInput.careers.find(career => career.id === id), id,
       documentIds: [], evidenceStatus: "later", verified: false,
