@@ -108,7 +108,10 @@ export function recognitionDetails(career) {
   const level = career.awardLevel ?? (distinct.some(pair=>pair.level) ? [...new Set(distinct.map(pair=>pair.level).filter(Boolean))].join(', ') : /전국|전국대회/.test(text) ? '전국' : /시도|시[·ㆍ, ]도|광역시|도교육청/.test(text) ? '시도' : /교육지원청|지역대회|시군구/.test(text) ? '지역' : '');
   const fallbackGrade = text.match(/(?:[1-5]\s*등급|[1-5]\s*등|최우수상|우수상|장려상|금상|은상|동상|입선)/)?.[0] || (/대상\s*수상|수상\s*대상/.test(text) || /(?:대회|공모전).*대상\s*$/.test(career.title || '') || career.tags?.includes('대상') ? '대상' : '');
   const grade = career.awardGrade ?? (distinct.length > 1 ? distinct.map(pair=>[pair.level,pair.stage,pair.grade].filter(Boolean).join(' ')).join(', ') : distinct[0]?.grade || fallbackGrade);
-  const stages = career.awardStages ?? ['예선', '본선', '최종'].filter(stage => text.includes(stage));
+  // A stage word counts only in a competition context ("전국 본선", "예선 통과",
+  // "최종 심사"), not in phrases such as "최종 선정" or "최종본".
+  const stageIn = stage => new RegExp(`(?:${scopePattern}|대회)\\s*${stage}|${stage}\\s*(?:대회|심사|진출|통과|입상|수상|평가|${gradePattern})`).test(text);
+  const stages = career.awardStages ?? ['예선', '본선', '최종'].filter(stageIn);
   return { level, grade, stages };
 }
 

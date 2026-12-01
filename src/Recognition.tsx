@@ -6,7 +6,8 @@ import { displayText } from "./display";
 export default function Recognition({ career }: { career: Career }) {
   const category = careerSection(career);
   if (!["연구대회", "공모전 수상"].includes(category)) return null;
-  const outcomes = recognitionOutcomes(career);
+  // Contest awards have no preliminary/final rounds; a lone stage word is noise there.
+  const outcomes = recognitionOutcomes(career).filter(({level, grade}) => category !== "공모전 수상" || level || grade);
   if (!outcomes.length) return null;
   return <span className="recognition-badges" aria-label={`${category} 결과`}>
     {outcomes.map(({level,stage,grade}, index) => <span className={`recognition-outcome ${level === "전국" ? "national" : ""}`} key={`${level}-${stage}-${grade}-${index}`}>
