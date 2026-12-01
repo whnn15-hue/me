@@ -109,6 +109,14 @@ test('only the media literacy research group shows under activity careers, witho
   ]) assert.equal(careerSection(fixtureCareer(fields)),'위원회·지원단',fields.title);
 });
 
+test('stage words count only in a competition context',()=>{
+  const stages=description=>recognitionDetails(fixtureCareer({category:'공모전 수상',title:'가상 공모전',description})).stages;
+  assert.deepEqual(stages('최종 선정 결과 안내, 최종본 제출'),[]);
+  assert.deepEqual(stages('시도 예선, 전국 본선'),['예선','본선']);
+  assert.deepEqual(stages('본선 진출, 최종 심사'),['본선','최종']);
+  assert.deepEqual(stages('대회 예선 통과'),['예선']);
+});
+
 test('recognition keeps explicit overrides and preserves multiple stages and grades through both validators',()=>{
   const original=fixtureCareer({category:'연구·수상',title:'전국 가상 연구대회 1등급',description:'시도 예선, 전국 본선'});
   assert.deepEqual(recognitionDetails(original),{level:'전국',grade:'1등급',stages:['예선','본선']});
