@@ -15,6 +15,8 @@ export const approvedEvidenceDocumentArchives: readonly string[] = Object.freeze
  * is unknown: the single current career with the same title in the same year.
  * Never creates, renames or edits careers; ambiguity stops automatic saving. */
 export const approvedEvidenceTitleMatchArchives: readonly string[] = Object.freeze([
+  // 2026-12-01: owner sent the 대상 certificate for the existing 2026 math explorer short-form contest career.
+  "aef7ffca84a04968f171b20021efcc9359555eb34470cf62c151d47b0a77eae8",
   // 2026-11-23: owner asked to attach the 2022 Wednesday training notice, guide and card news
   // automatically to the existing 2022 career "수요연수회: 에듀테크 관련".
   "1fab10e2b35ba8f6351868f5c28557c6d8a3c8ef8ae29192d87690e3b6b831ec",
@@ -40,6 +42,8 @@ export const approvedEvidenceNewCareerArchives: readonly string[] = Object.freez
 
 /** Only these reviewed batches may apply source-backed career corrections. */
 export const approvedEvidenceDetailArchives: readonly string[] = Object.freeze([
+  // 2026-12-01: same certificate batch; sets the award date and appends the certificate note (title untouched).
+  "aef7ffca84a04968f171b20021efcc9359555eb34470cf62c151d47b0a77eae8",
   "d78e5367b9154010410c5bf9661f05f8fe9e73d58884d4a09510edaf00c0d2a6",
   "e1dd2e4292291f1459dcfd98410be165041bdf4843932daa393b7ad34f36f73a",
   // 2026-11-12: owner requested institutions and dates from the 13 supplied originals.
