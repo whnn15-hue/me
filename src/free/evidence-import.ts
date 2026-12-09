@@ -3,7 +3,9 @@ import type { Career, DocumentRecord } from "../types";
 import { readBackupFile, type RestoredDocument } from "./backup";
 import { sha256, trashDriveFile, uploadDriveFile, validateDriveUploadFile } from "./drive";
 import { normalizeCareer, normalizeDocumentRecord, validRecordId } from "./normalize";
-import { activateRestoredData, ArchiveRevisionConflictError, readFreeSnapshot } from "./store";
+import { activateRestoredData, appendFreeWorkspaceItems, ArchiveRevisionConflictError, readFreeSnapshot } from "./store";
+import { normalizeWorkspaceItem, validWorkspaceId } from "../../shared/workspace.mjs";
+import type { MaterialItem } from "../workspace/types";
 import { automaticEvidencePlan, sameEvidenceCareer } from "./evidence-approval";
 import { applyEvidenceDetails, readEvidenceDetails, type EvidenceCareerDetails } from "./evidence-details";
 
@@ -30,8 +32,15 @@ export interface PreparedEvidenceImport {
   /** Used only under a title-match approval: find the one current career of that
    * year whose title contains every keyword, when the exact title is unknown. */
   careerMatches?: EvidenceCareerMatch[];
+  researchItems?: EvidenceResearchItem[];
 }
 export interface EvidenceCareerMatch { careerId: string; year: string; titleIncludes: string[] }
+/** Used only under a separate research approval of a document-only archive:
+ * the original is also shown in the research library (연구자료). */
+export interface EvidenceResearchItem {
+  documentId: string; itemId: string; title: string; researchType: "보고서" | "참고자료";
+  eventName: string; date: string; summary: string; tags: string[];
+}
 export interface EvidenceImportProgress {
   phase: "validating" | "uploading" | "saving" | "done";
   completed: number;
@@ -56,6 +65,8 @@ export interface EvidenceImportOptions {
   automaticDocumentsOnly?: boolean;
   /** Set only for an exact title-match approval; attaches to one existing career. */
   allowAutomaticTitleMatch?: boolean;
+  /** Set only for an exact research approval; needs automaticDocumentsOnly. */
+  allowAutomaticResearch?: boolean;
   signal?: AbortSignal;
   onProgress?: (progress: EvidenceImportProgress) => void;
 }
@@ -70,6 +81,8 @@ export interface EvidenceImportResult {
   detailsSkipped?: number;
   linksCorrected?: number;
   linkCorrectionsSkipped?: number;
+  researchAdded?: number;
+  researchDuplicates?: number;
 }
 
 /** Preview labels reflect the owner's current records without changing them. */
@@ -157,6 +170,64 @@ function readCareerMatches(value: unknown, careers: Career[]): EvidenceCareerMat
   });
 }
 
+function readResearchItems(value: unknown, documents: RestoredDocument[]): EvidenceResearchItem[] {
+  const invalid = (): never => { throw new Error("연구자료 정보가 올바르지 않습니다."); };
+  if (!Array.isArray(value) || !value.length || value.length > documents.length) return invalid();
+  const keys = ["documentId", "itemId", "title", "researchType", "eventName", "date", "summary", "tags"];
+  const seenDocuments = new Set<string>(), seenItems = new Set<string>();
+  const str = (raw: unknown, max: number) => typeof raw === "string" && raw.length <= max ? raw : invalid();
+  return value.map(raw => {
+    if (!plainObject(raw) || Object.keys(raw).some(key => !keys.includes(key))
+      || typeof raw.documentId !== "string" || !documents.some(document => document.id === raw.documentId && !document.recordIds.length)
+      || seenDocuments.has(raw.documentId) || !validWorkspaceId(raw.itemId) || seenItems.has(raw.itemId as string)
+      || !["보고서", "참고자료"].includes(raw.researchType as string)
+      || typeof raw.date !== "string" || !/^(?:\d{4})?$/.test(raw.date)
+      || !Array.isArray(raw.tags) || raw.tags.length > 20 || raw.tags.some(tag => typeof tag !== "string" || !tag.trim() || tag.length > 100)) return invalid();
+    seenDocuments.add(raw.documentId); seenItems.add(raw.itemId as string);
+    const title = str(raw.title, 300).trim();
+    if (!title) return invalid();
+    return { documentId: raw.documentId, itemId: raw.itemId as string, title, researchType: raw.researchType as EvidenceResearchItem["researchType"],
+      eventName: str(raw.eventName, 300).trim(), date: raw.date, summary: str(raw.summary, 20000), tags: [...raw.tags as string[]] };
+  });
+}
+
+const materialFormat = (name: string): MaterialItem["format"] => {
+  const extension = name.split(".").at(-1)?.toLowerCase() || "";
+  return ["hwp", "hwpx"].includes(extension) ? "HWP" : extension === "pdf" ? "PDF" : ["ppt", "pptx"].includes(extension) ? "PPT"
+    : ["png", "jpg", "jpeg", "webp"].includes(extension) ? "이미지" : extension === "txt" ? "TXT" : ["html", "htm"].includes(extension) ? "HTML" : "기타";
+};
+
+/** Adds research-library entries for originals already in storage. Existing entries
+ * for the same original are kept as they are, so a replay changes nothing. */
+async function placeResearchItems(items: EvidenceResearchItem[], incoming: Map<string, { sha256: string; size: number }>, signal?: AbortSignal) {
+  const current = await readFreeSnapshot();
+  checkCancellation(signal);
+  const additions: MaterialItem[] = [];
+  let duplicates = 0;
+  const now = new Date().toISOString();
+  for (const entry of items) {
+    const source = incoming.get(entry.documentId)!;
+    const original = current.documents.find(document => document.sha256 === source.sha256 && document.size === source.size);
+    if (!original) throw new Error("연구자료에 넣을 원본을 보관함에서 찾지 못했습니다. 다시 시도해 주세요.");
+    const existing = current.workspace.items.find(item => item.id === entry.itemId || item.kind === "material" && item.purpose === "research"
+      && item.sourceFile?.sha256 === source.sha256 && item.sourceFile?.size === source.size);
+    if (existing) {
+      if (existing.kind !== "material") throw new Error("다른 종류의 기록에서 사용 중인 자료 ID입니다.");
+      duplicates++; continue;
+    }
+    const item = normalizeWorkspaceItem({
+      id: entry.itemId, kind: "material", purpose: "research", researchType: entry.researchType, resourceType: "lecture",
+      ownership: "created", title: entry.title, eventName: entry.eventName, date: entry.date, author: "", tags: entry.tags,
+      audience: [], format: materialFormat(original.name), fileUrl: "", summary: entry.summary,
+      sourceFile: { name: original.name, size: original.size, sha256: source.sha256 }, createdAt: now, updatedAt: now,
+    });
+    if (item.kind !== "material") throw new Error("연구자료 항목의 종류가 올바르지 않습니다.");
+    additions.push(item);
+  }
+  if (additions.length) await appendFreeWorkspaceItems(additions, current.revision, current.activeVersion, { signal });
+  return { added: additions.length, duplicates };
+}
+
 /** Validate the ordinary ZIP/CRC/SHA schema before reading its additive marker. */
 export async function readEvidenceImportFile(
   file: File,
@@ -186,6 +257,7 @@ export async function readEvidenceImportFile(
     ...(marker.careerDetails === undefined ? {} : { careerDetails: readEvidenceDetails(marker.careerDetails, restored.careers, restored.documents) }),
     ...(marker.linkCorrections === undefined ? {} : { linkCorrections: readLinkCorrections(marker.linkCorrections, restored.documents) }),
     ...(marker.careerMatches === undefined ? {} : { careerMatches: readCareerMatches(marker.careerMatches, restored.careers) }),
+    ...(marker.researchItems === undefined ? {} : { researchItems: readResearchItems(marker.researchItems, restored.documents) }),
   };
 }
 
@@ -213,6 +285,12 @@ export async function applyEvidenceImport(
   const allowAutomaticNewCareers = options.allowAutomaticNewCareers === true;
   const automaticDocumentsOnly = options.automaticDocumentsOnly === true;
   const automaticTitleMatch = options.allowAutomaticTitleMatch === true;
+  const automaticResearch = options.allowAutomaticResearch === true;
+  if (automaticResearch && (!options.requireMatchingCareerDetails || options.automaticDocumentsOnly !== true))
+    throw new Error("연구자료로 넣도록 승인된 묶음은 공문 원본만 추가할 수 있습니다.");
+  // Snapshot before awaits; manual imports never place research entries.
+  const researchItems = automaticResearch && prepared.researchItems?.length
+    ? readResearchItems(prepared.researchItems, prepared.documents) : [];
   if (automaticTitleMatch && (!options.requireMatchingCareerDetails || automaticDocumentsOnly || allowAutomaticNewCareers
     || options.allowAutomaticLinkCorrections))
     throw new Error("기존 이력 제목으로 연결하도록 승인된 묶음은 다른 변경을 함께 할 수 없습니다.");
@@ -373,7 +451,17 @@ export async function applyEvidenceImport(
   };
   const documents = [...current.documents, ...newItems.map(item => item.document)];
   metadataSize(careers, documents);
+  const researchSources = new Map(incoming.map(item => [item.document.id, { sha256: item.document.sha256, size: item.document.size }]));
+  const withResearch = async () => {
+    if (!researchItems.length) return result;
+    report({ phase: "saving", completed: 0, total: 1 });
+    const placed = await placeResearchItems(researchItems, researchSources, options.signal);
+    if (placed.added) result.researchAdded = placed.added;
+    if (placed.duplicates) result.researchDuplicates = placed.duplicates;
+    return result;
+  };
   if (!result.added && !result.linked && !result.careersAdded && !result.detailsUpdated && !result.linksCorrected) {
+    await withResearch();
     report({ phase: "done", completed: 1, total: 1 });
     return result;
   }
@@ -399,8 +487,6 @@ export async function applyEvidenceImport(
       signal: options.signal,
       onCommitStarted: () => { commitStarted = true; },
     });
-    report({ phase: "done", completed: 1, total: 1 });
-    return result;
   } catch (error) {
     // Keep originals after an uncertain commit. A first-callback CAS rejection
     // explicitly proves no root write was attempted and allows safe cleanup.
@@ -408,4 +494,8 @@ export async function applyEvidenceImport(
       await Promise.allSettled(uploaded.map(id => trashDriveFile(id)));
     throw error;
   }
+  // The originals are saved. A failed research step is retried by opening the link again.
+  await withResearch();
+  report({ phase: "done", completed: 1, total: 1 });
+  return result;
 }

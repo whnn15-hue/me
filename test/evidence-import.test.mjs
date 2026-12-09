@@ -21,6 +21,7 @@ export async function readFreeSnapshot() {
   current.events.push('read');
   return structuredClone(current.snapshot);
 }
+export async function appendFreeWorkspaceItems() { throw new Error("research placement is not used by these fixtures"); }
 export async function activateRestoredData(input, revision, activeVersion, options = {}) {
   const current = state();
   current.activations.push({ input: structuredClone(input), revision, activeVersion });
