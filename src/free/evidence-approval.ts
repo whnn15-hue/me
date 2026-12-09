@@ -1,9 +1,9 @@
 import type { Career } from "../types";
 import type { EvidenceCareerMatch, PreparedEvidenceImport } from "./evidence-import";
-import { approvedEvidenceArchives, approvedEvidenceDocumentArchives, approvedEvidenceNewCareerArchives, approvedEvidenceDetailArchives, approvedEvidenceLinkArchives, approvedEvidenceTitleMatchArchives } from "./evidence-approvals";
+import { approvedEvidenceArchives, approvedEvidenceDocumentArchives, approvedEvidenceNewCareerArchives, approvedEvidenceDetailArchives, approvedEvidenceLinkArchives, approvedEvidenceResearchArchives, approvedEvidenceTitleMatchArchives } from "./evidence-approvals";
 
 /** A URL parameter or a flag inside an imported ZIP cannot grant approval. */
-export async function evidenceImportApproval(file: File): Promise<{ allowNewCareers: boolean; allowCareerDetails: boolean; allowLinkCorrections: boolean; documentOnly: boolean; titleMatch: boolean } | null> {
+export async function evidenceImportApproval(file: File): Promise<{ allowNewCareers: boolean; allowCareerDetails: boolean; allowLinkCorrections: boolean; documentOnly: boolean; titleMatch: boolean; research: boolean } | null> {
   if (file.size < 1 || file.size > 16 * 1024 * 1024) return null;
   const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())),
     byte => byte.toString(16).padStart(2, "0")).join("");
@@ -12,12 +12,15 @@ export async function evidenceImportApproval(file: File): Promise<{ allowNewCare
   const allowLinkCorrections = approvedEvidenceLinkArchives.includes(fingerprint);
   const documentOnly = approvedEvidenceDocumentArchives.includes(fingerprint);
   const titleMatch = approvedEvidenceTitleMatchArchives.includes(fingerprint);
+  // Research placement is only an addition to a document-only approval.
+  const research = approvedEvidenceResearchArchives.includes(fingerprint);
+  if (research && !documentOnly) return null;
   // Conflicting policies cannot broaden a document-only approval.
   if (documentOnly && (allowNewCareers || allowCareerDetails || allowLinkCorrections || titleMatch || approvedEvidenceArchives.includes(fingerprint))) return null;
   // A title-match approval only attaches originals; it cannot combine with other powers.
   if (titleMatch && (allowNewCareers || allowLinkCorrections || approvedEvidenceArchives.includes(fingerprint))) return null;
   return documentOnly || titleMatch || allowNewCareers || allowCareerDetails || allowLinkCorrections || approvedEvidenceArchives.includes(fingerprint)
-    ? { allowNewCareers, allowCareerDetails, allowLinkCorrections, documentOnly, titleMatch } : null;
+    ? { allowNewCareers, allowCareerDetails, allowLinkCorrections, documentOnly, titleMatch, research } : null;
 }
 
 export async function hasEvidenceImportApproval(file: File): Promise<boolean> {

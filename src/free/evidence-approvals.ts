@@ -9,11 +9,24 @@ export const approvedEvidenceArchives: readonly string[] = Object.freeze([
 export const approvedEvidenceDocumentArchives: readonly string[] = Object.freeze([
   // The 2026-11-16 originals-only batch was superseded by the two new careers.
   // The 2026-11-23 originals-only batch was replaced by the title-match batch at the owner's request.
+  // 2026-12-09: owner asked to put the two research contest reports and the practice-case manuscript in 연구자료
+  // (not careers); the invited-teacher application is an unlinked original.
+  "4af0fc6253343a442c8adc2f7463f32d95d379b0a178d0f617c9976f4c536592",
+  "d7ed83d96dd0789a9b463ad90abbf66296bc1dbc853e947c6b3abe5053865b50",
 ]);
 
 /** Exact batches approved to attach originals to an existing career whose live ID
  * is unknown: the single current career with the same title in the same year.
  * Never creates, renames or edits careers; ambiguity stops automatic saving. */
+/** Document-only batches that may also place their originals in the research library
+ * (연구자료). Every hash here must also be in approvedEvidenceDocumentArchives. */
+export const approvedEvidenceResearchArchives: readonly string[] = Object.freeze([
+  // 2026-12-09: digital education contest report + Daegu future school practice-case manuscript.
+  "4af0fc6253343a442c8adc2f7463f32d95d379b0a178d0f617c9976f4c536592",
+  // 2026-12-09: class innovation contest report (the application in the same batch stays a plain original).
+  "d7ed83d96dd0789a9b463ad90abbf66296bc1dbc853e947c6b3abe5053865b50",
+]);
+
 export const approvedEvidenceTitleMatchArchives: readonly string[] = Object.freeze([
   // 2026-12-01: owner sent the Daegu preliminary 3rd-grade certificate for the existing 2026 digital education research contest career.
   "712dd6f7e46a33f027dec11095b59b5707e1250791f70734ba41d4b24ef53fe1",
