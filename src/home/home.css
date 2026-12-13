@@ -74,3 +74,84 @@
 .app-shell.is-home .home-focus .home-support-row { margin:12px 0 0; gap:12px; }
 .app-shell.is-home .home-focus .evidence-focus-button { min-height:46px; padding-block:6px; }
 .app-shell.is-home .home-focus .home-secondary-actions { gap:16px; }
+
+/* Home only. Keep the plotted data and the record browser in distinct rows. */
+.home-focus .growth-atlas.atlas-primary .atlas-hero {
+  --ui-text:#fff;
+  --ui-muted:#d5eee7;
+  --ui-subtle:#c0ded7;
+  --ui-mark:#9dd5c4;
+  --ui-accent-ink:#98f4ce;
+  --ui-accent-line:#4b807a;
+  --ui-border:#346661;
+  padding:26px clamp(22px,2.4vw,42px);
+  background:linear-gradient(110deg,#102f35,#104943 68%,#12594e);
+  overflow:hidden;
+}
+.home-focus .growth-atlas .atlas-hero::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:repeating-radial-gradient(ellipse 45% 145% at 28% 160%,transparent 0 10px,#9df8d526 11px,transparent 12px);
+  mask-image:linear-gradient(105deg,transparent 11%,black 42%,transparent 65%);
+}
+.home-focus .growth-atlas.atlas-primary .atlas-hero-title {font-weight:650;letter-spacing:-.045em}
+.home-focus .growth-atlas.atlas-primary .atlas-range {font-variant-numeric:tabular-nums}
+.home-focus .growth-atlas.atlas-primary .atlas-hero .atlas-range {color:#9ceacb}
+.home-focus .growth-atlas.atlas-primary .atlas-stage {
+  display:flex;
+  flex-direction:column;
+  padding-bottom:18px;
+  --stage-height:clamp(290px,calc(100svh - 540px),420px);
+}
+.home-focus .growth-atlas.atlas-primary .atlas-milestone.career-carousel {
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:14px clamp(22px,2.4vw,42px);
+  gap:18px;
+  flex-direction:row;
+  justify-content:space-between;
+  border-bottom:1px solid var(--ui-border);
+  background:var(--ui-surface);
+  text-align:left;
+}
+.home-focus .atlas-primary .career-carousel .career-carousel-slide {
+  justify-items:start;
+  min-height:76px;
+  gap:5px;
+}
+.home-focus .atlas-primary .career-carousel .career-carousel-meta {justify-content:flex-start;font-size:14px}
+.home-focus .atlas-primary .career-carousel .atlas-milestone-record {justify-items:start;text-align:left}
+.home-focus .growth-atlas.atlas-primary .career-carousel .atlas-milestone-record strong {
+  display:block;
+  min-height:0;
+  font-size:clamp(18px,1.55vw,23px);
+  font-weight:650;
+  text-shadow:none;
+  text-wrap:pretty;
+}
+.home-focus .growth-atlas.atlas-primary .career-carousel-controls {position:static;flex:none;background:var(--ui-inset);padding:4px 8px}
+.home-focus .growth-atlas.atlas-primary .career-carousel-controls button {width:32px;height:32px;flex-basis:32px}
+.home-focus .growth-atlas.atlas-primary .atlas-pin-label strong {font-size:19px;font-weight:650}
+.home-focus .atlas-primary .atlas-pin.is-selected .atlas-pin-label {background:var(--ui-accent-soft)}
+.home-focus .growth-atlas.atlas-primary .atlas-stage .atlas-canvas {margin-inline:32px}
+.home-focus .growth-atlas.atlas-primary .atlas-watermark {opacity:.046}
+.app-shell.is-home .home-focus .home-support-row {margin:16px 0 0}
+.app-shell.is-home .home-focus .home-secondary-actions {gap:10px;flex-wrap:wrap}
+.app-shell.is-home .home-focus .home-secondary-actions button {
+  display:inline-flex;align-items:center;gap:8px;min-height:44px;
+  padding:10px 16px;border:1px solid var(--ui-border);border-radius:12px;
+  background:var(--ui-surface);color:var(--ui-text);font-size:14px;font-weight:550;
+}
+.app-shell.is-home .home-focus .home-secondary-actions .button.secondary {background:#106455;border-color:#106455;color:white}
+.app-shell.is-home .home-focus .home-secondary-actions button:enabled:hover {border-color:var(--ui-accent);box-shadow:0 3px 12px #10494318}
+.app-shell.is-home .home-focus .home-secondary-actions .button.secondary:enabled:hover {background:#094d42}
+.app-shell.is-home .home-focus button:focus-visible {outline:3px solid var(--ui-accent);outline-offset:3px}
+@media(max-width:1050px) {
+  .home-focus .growth-atlas.atlas-primary .atlas-milestone.career-carousel {gap:10px;flex-wrap:wrap}
+  .home-focus .atlas-primary .career-carousel-content {flex:1 1 360px}
+  .home-focus .growth-atlas.atlas-primary .atlas-hero-copy {grid-template-columns:1fr}
+  .home-focus .growth-atlas.atlas-primary .atlas-hero-title {text-align:left}
+}
