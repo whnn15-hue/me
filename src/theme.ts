@@ -21,7 +21,7 @@ let preference = readPreference();
 function applyTheme() {
   const dark = preference === "dark" || (preference === "system" && systemTheme.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#141414" : "#f3f3f3");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#141918" : "#f7f8f8");
 }
 
 export function getThemePreference() {

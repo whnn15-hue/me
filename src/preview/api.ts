@@ -13,8 +13,39 @@ const database = new Promise<IDBDatabase>((resolve, reject) => {
 });
 function seed(): State {
   const timestamp = "2026-01-01T00:00:00.000Z";
-  return { careers: [{ id: "demo-career", title: "미리보기용 수업 나눔", category: "강의·연수", organization: "예시 교육연구회", role: "발표자", startDate: "2026-01-01", endDate: "", datePrecision: "day", description: "실제 경력과 무관한 테스트 기록입니다.", tags: ["미리보기"], verified: true, evidenceStatus: "later", documentIds: [] }], documents: [],
-    workspace: normalizeWorkspace({ ...emptyWorkspace(), items: [{ id: "demo-project", kind: "project", title: "미리보기용 우리 동네 탐구", tags: ["미리보기"], createdAt: timestamp, updatedAt: timestamp }] }) };
+  const example: Career = { id: "demo-career", title: "미리보기용 수업 나눔", category: "강의·연수", organization: "예시 교육연구회", role: "발표자", startDate: "2026-01-01", endDate: "", datePrecision: "day", description: "실제 경력과 무관한 테스트 기록입니다.", tags: ["미리보기"], verified: true, evidenceStatus: "later", documentIds: [] };
+  const examples: [string, Career["category"], string][] = [
+    ["디지털 기반 수업 혁신 직무연수", "강의·연수", "새봄교육연수원"],
+    ["독서교육 연구회 운영", "활동 경력", "한빛초등학교"],
+    ["프로젝트 수업 사례 나눔", "강의·연수", "누리교육지원청"],
+    ["미디어 리터러시 수업 자료 개발", "집필", "미래교육연구소"],
+    ["교실 수업 개선 우수교사 표창", "표창", "새봄교육청"],
+    ["학생 주도 탐구 수업 컨설팅", "위원회·지원단", "나래교육지원청"],
+    ["교육 영상 공모전", "공모전 수상", "한빛교육연구원"],
+    ["학교 교육과정 설계 워크숍", "강의·연수", "푸른초등학교"],
+  ];
+  const careers = [example];
+  [2, 4, 3, 6, 8, 7, 8].forEach((count, year)=>{
+    for(let i=0;i<count;i++){
+      const [title,category,organization] = examples[(count-1-i+year*4)%examples.length];
+      const attached = year===6 && i===7;
+      careers.push({...example,id:"sample-"+year+"-"+i,title,category,organization,
+        startDate:attached ? "2026-11-28" : (2020+year)+"-0"+(i+1)+"-12",
+        evidenceStatus:attached ? "attached" : i===0 ? "later" : "unneeded",documentIds:attached ? ["demo-pdf"] : []});
+    }
+  });
+  const materials = [
+    ["생성형 AI 활용 수업 설계", "lecture", "lecture"],
+    ["학생 주도 탐구학습 연구보고서", "research", "lecture"],
+    ["우리 반 독서 활동지", "classroom", "lecture"],
+    ["수업 나눔 영상 오프닝", "lecture", "template"],
+    ["디지털 시민교육 워크숍", "lecture", "lecture"],
+  ].map(([title,purpose,resourceType], index)=>{
+    const createdAt = "2026-11-"+(26-index*2)+"T00:00:00.000Z";
+    return {id:"sample-material-"+index,kind:"material",title,purpose,resourceType,ownership:"created",format:index===3?"영상":"PDF",tags:[],createdAt,updatedAt:createdAt};
+  });
+  return {careers, documents:[{id:"demo-pdf",name:"디지털 수업 혁신 연수 확인서.pdf",mime:"application/pdf",size:2615,createdAt:"2026-11-28T00:00:00.000Z",recordIds:["sample-6-7"]}],
+    workspace: normalizeWorkspace({ ...emptyWorkspace(), items: [{ id: "demo-project", kind: "project", title: "미리보기용 우리 동네 탐구", tags: ["미리보기"], createdAt: timestamp, updatedAt: timestamp }, ...materials] }) };
 }
 async function transaction<T>(write: boolean, action: (state: State, tx: IDBTransaction) => T): Promise<T> {
   const db = await database;
@@ -34,6 +65,7 @@ async function transaction<T>(write: boolean, action: (state: State, tx: IDBTran
   });
 }
 export async function previewOriginal(id: string): Promise<Blob> {
+  if (id === "demo-pdf") return (await fetch(new URL("./sample.pdf", import.meta.url))).blob();
   const db = await database;
   return new Promise((resolve, reject) => {
     const tx = db.transaction("files"), request = tx.objectStore("files").get(id);
