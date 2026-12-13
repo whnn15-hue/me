@@ -44,6 +44,8 @@ import { seoulToday } from "./growth/growth-model";
 import WorkspaceTree from "./WorkspaceTree";
 import Recognition from "./Recognition";
 import AiConnection from "./AiConnection";
+import PdfEvidence from "./PdfEvidence";
+import RecentRecords from "./home/RecentRecords";
 import HomeDashboard from "./home/HomeDashboard";
 import { APP_NAME, ArchiveMark, ArchiveWordmark } from "./branding";
 import { evidenceCodeFromHash, useEvidenceLink } from "./evidence-link";
@@ -253,6 +255,14 @@ export default function App() {
     [linkDoc, setLinkDoc] = useState<DocumentRecord | null>(null),
     [linkId, setLinkId] = useState(""),
     [linkQuery, setLinkQuery] = useState("");
+  const [wide, setWide] = useState(()=>window.matchMedia("(min-width: 1280px)").matches);
+  useEffect(()=>{
+    const media = window.matchMedia("(min-width: 1280px)");
+    const update = ()=>setWide(media.matches);
+    media.addEventListener("change",update);
+    return ()=>media.removeEventListener("change",update);
+  },[]);
+  const docked = wide && view === "careers" && Boolean(detail);
   const uploadRef = useRef<HTMLInputElement>(null),
     drawerRef = useRef<HTMLElement>(null),
     refreshVersion = useRef(0);
@@ -260,20 +270,21 @@ export default function App() {
     if (!detail) return;
     const previous = document.activeElement as HTMLElement;
     const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    drawerRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    if (!docked) document.body.style.overflow = "hidden";
+    drawerRef.current?.scrollTo(0,0);
+    drawerRef.current?.querySelector<HTMLButtonElement>("button")?.focus({preventScroll:true});
     const onKey = (event: KeyboardEvent) => {
       // The editor and confirmation dialogs take precedence over the drawer.
       if (document.querySelector(".modal-backdrop")) return;
       if (event.key === "Escape") { event.preventDefault(); setDetail(null); }
-      if (event.key !== "Tab") return;
+      if (docked || event.key !== "Tab") return;
       const controls = Array.from(drawerRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled)") || []).filter(item => item.offsetParent !== null);
       if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1)?.focus(); }
       if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0]?.focus(); }
     };
     window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus(); };
-  }, [detail?.id]);
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; if (previous?.isConnected && (!docked || drawerRef.current?.contains(document.activeElement))) previous.focus({preventScroll:true}); };
+  }, [detail?.id, docked]);
   async function refresh() {
     const version = ++refreshVersion.current;
     try {
@@ -408,7 +419,7 @@ export default function App() {
     setEvidenceFilter("전체 증빙"); setUndatedOnly(false);
   };
   const chooseCategory = (next: Category | "전체") => {
-    setCategory(next); setInstitution("전체 기관"); setQuery(""); setYear("전체 연도"); setYearStartOnly(false);
+    setDetail(null); setCategory(next); setInstitution("전체 기관"); setQuery(""); setYear("전체 연도"); setYearStartOnly(false);
     setEvidenceFilter("전체 증빙"); setUndatedOnly(false);
     setGroupBy("year");
   };
@@ -836,7 +847,7 @@ export default function App() {
     finally { fileDropRunning.current = false; resetFileDrag(); }
   }
   return (
-    <div className={`app-shell ${view === "home" ? "is-home" : ""}`} onDragEnter={event => {
+    <div className={`app-shell ${docked ? "split-careers" : ""} ${view === "home" ? "is-home" : ""}`} onDragEnter={event => {
       if (!event.dataTransfer.types.includes("Files") || !canDropFiles()) return;
       event.preventDefault(); dragDepth.current++; setFileDragging(true);
     }} onDragLeave={event => {
@@ -873,6 +884,10 @@ export default function App() {
         <WorkspaceTree view={view} careers={careers} documents={documents} workspace={workspace} category={category}
           onView={changeView} onCategory={next=>{changeView("careers");chooseCategory(next);if(next!=="전체")requestAnimationFrame(()=>document.getElementById("career-records")?.scrollIntoView({block:"start"}));}}
           onSection={(next,section,subject)=>{changeView(next);setWorkspaceTarget({section,subject});setWorkspaceFocusVersion(version=>version+1);}}/>
+        {authorized && <button className="storage-link" onClick={()=>changeView("settings")}>
+          <CloudUpload size={20}/><span>{previewMode ? "테스트 미리보기" : status?.storageProvider ? storageName : "백업 및 설정"}
+          <small>{previewMode ? "이 브라우저에만 저장" : status?.driveConnected ? "연결됨" : "연결 설정"}</small></span><ChevronRight size={15}/>
+        </button>}
       </aside>
       {mobileNav && (
         <button
@@ -896,6 +911,8 @@ export default function App() {
           </div>
           <div className="topbar-end">
             {authorized && <WorkspaceSearch workspace={workspace} careers={careers} documents={documents} onOpen={openWorkspaceRef} />}
+            {authorized && view==="home" && <button className="header-upload" disabled={!!busy} onClick={()=>uploadRef.current?.click()}><CloudUpload size={17}/>공문 업로드</button>}
+            {authorized && view==="home" && <button className="button primary header-create" disabled={!!busy} onClick={()=>{setEditor(emptyCareer()); setQueue([]); setAnalysisNote("");}}><Plus size={17}/>경력 추가</button>}
             {authorized && <ArchiveTools onView={changeView} />}
           </div>
         </header>
@@ -966,10 +983,10 @@ export default function App() {
             </div>
           ) : (
             <>
-              {previewMode && <div className="preview-banner" role="status">테스트 미리보기, 파일과 변경 내용은 이 브라우저에만 저장됩니다. 실제 계정과 실제 저장소에는 연결하지 않습니다.</div>}
+              {previewMode && <div className="visually-hidden" role="status">테스트 미리보기, 실제 계정과 실제 저장소에는 연결하지 않습니다.</div>}
               {(view === "photos" || view === "submissions") && <ReuseLibrary key={`${view}-${workspaceFocus || "list"}`} mode={view} workspace={workspace} careers={careers} documents={documents} onSave={saveWorkspaceItem} onDelete={deleteWorkspaceItem} onOpen={openWorkspaceRef} focusId={workspaceFocus} onError={fail} onRefresh={refresh} onDropHandlerChange={registerReuseDrop} onBusyChange={updateReuseBusy}/>}
               {view === "home" && status && <HomeDashboard onOverview={() => changeView("careers")} overview={<>
-                  <GrowthOverview careers={careers} documents={documents} onOpen={openWorkspaceRef} onShowCareers={() => changeView("careers")} onYear={next=>{changeView("careers");chooseCategory("전체");setYear(String(next));setYearStartOnly(true);requestAnimationFrame(()=>document.getElementById("career-records")?.scrollIntoView({block:"start"}));}}/>
+                  <GrowthOverview recent={<RecentRecords workspace={workspace} documents={documents} onOpen={openWorkspaceRef}/>} careers={careers} documents={documents} onOpen={openWorkspaceRef} onShowCareers={() => changeView("careers")} onYear={next=>{changeView("careers");chooseCategory("전체");setYear(String(next));setYearStartOnly(true);requestAnimationFrame(()=>document.getElementById("career-records")?.scrollIntoView({block:"start"}));}}/>
 </>} careers={careers} documents={documents} workspace={workspace} status={status} onOpen={openWorkspaceRef} onView={changeView} onAttention={focusArchive} busy={!!busy} onUpload={() => uploadRef.current?.click()} onCreate={() => {setEditor(emptyCareer()); setQueue([]); setAnalysisNote("");}}/>}
               {!["home", "projects", "materials", "video", "graduate", "photos", "submissions", "research"].includes(view) && <div className="page-heading">
                 <div className="page-heading-text">
@@ -1078,6 +1095,7 @@ export default function App() {
                               <div data-career-id={c.id} className={`career-entry ${["later", "unavailable"].includes(careerEvidenceState(c, documents)) ? "has-evidence-toggle" : ""}`} key={c.id}>
                               <button
                                 className={`career-row ${qualificationsOnly ? "qualification-row" : ""} ${["연구대회", "공모전 수상"].includes(careerSection(c, documents)) ? "recognition-row" : ""}`}
+                                aria-pressed={detail?.id === c.id}
                                 onClick={() => setDetail(c)}
                               >
                                 <CategoryIcon category={careerSection(c, documents)} />
@@ -1276,7 +1294,7 @@ export default function App() {
             ref={drawerRef}
             className="detail-drawer"
             role="dialog"
-            aria-modal="true"
+            aria-modal={!docked}
             aria-label="경력 상세"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1310,32 +1328,12 @@ export default function App() {
               {documents
                 .filter((d) => detail.documentIds.includes(d.id))
                 .map((d) => (
-                  cloudMode ? (
-                    <button
-                      key={d.id}
-                      className="attached-document"
-                      onClick={() => downloadDocument(d)}
-                      disabled={!!busy}
-                    >
-                      <FileText size={18} />
-                      <span>{displayLabel(d.name)}</span>
-                      <Download size={16} />
+                  <div key={d.id}>
+                    <button className="attached-document" onClick={() => downloadDocument(d)} disabled={!!busy}>
+                      <FileText size={18} /><span>{displayLabel(d.name)}</span><Download size={16} />
                     </button>
-                  ) : (
-                  <a
-                    key={d.id}
-                    className="attached-document"
-                    href={`/api/documents/${d.id}/file`}
-                    download
-                  >
-                    <FileText size={18} />
-                    <span>
-                      {displayLabel(d.name)}
-
-                    </span>
-                    <Download size={16} />
-                  </a>
-                  )
+                    {(d.mime === "application/pdf" || /\.pdf$/i.test(d.name)) && <PdfEvidence file={d}/>}
+                  </div>
                 ))}
             </section>}
             {detailHasRelated && <RelatedLinks workspace={workspace} careers={careers} currentRef={`career:${detail.id}`} onOpen={openWorkspaceRef} />}
@@ -1694,6 +1692,7 @@ function DocumentsView({
       {preview && <Modal title="공문 살펴보기" onClose={() => setPreviewId(null)} wide>
         <div className="modal-body document-preview">
           <div className="document-preview-heading"><span className="document-file-icon"><FileText size={24}/><small>{preview.name.split(".").at(-1)?.toUpperCase()}</small></span><div><h3>{displayLabel(preview.name)}</h3><p>{documentFormat(preview.name)} / {fileSize(preview.size)} / {new Date(preview.createdAt).toLocaleDateString("ko-KR", {timeZone:"Asia/Seoul"})}</p></div></div>
+          {(preview.mime === "application/pdf" || /\.pdf$/i.test(preview.name)) && <PdfEvidence key={preview.id} file={preview}/>}
           <section aria-label="공문에 연결된 경력"><h4>연결된 경력</h4><div className="document-links">{(linkedByDocument.get(preview.id) || []).map(career => <button key={career.id} onClick={() => { setPreviewId(null); onOpenCareer(career); }}><Layers3 size={14}/>{displayLabel(career.title)}<ArrowUpRight size={14}/></button>)}{!linkedByDocument.get(preview.id)?.length && <p className="muted">아직 연결된 경력이 없습니다.</p>}</div></section>
           <section aria-label="추출된 문서 내용"><h4>추출된 내용</h4>{preview.text?.trim() ? <pre className="document-text-preview">{displayLabel(preview.text)}</pre> : <p className="document-preview-empty">추출된 텍스트가 없습니다. 원본 파일을 내려받아 확인할 수 있습니다.</p>}</section>
         </div>
