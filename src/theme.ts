@@ -5,6 +5,7 @@ const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 const listeners = new Set<() => void>();
 
 function validPreference(value: string | null): ThemePreference {
+  if (value === null) return "dark";
   return value === "light" || value === "dark" ? value : "system";
 }
 

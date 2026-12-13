@@ -6,6 +6,7 @@ import { displayText } from "../display";
 import { growthJourney, growthModel, seoulToday } from "./growth-model";
 import { AchievementReel, Burst, CountUp } from "./Celebration";
 import { celebrationStats, INTRO_TIMELINE, markIntroPlayed, pickAchievements, shouldPlayIntro } from "./celebration";
+import ArchiveCore from "./ArchiveCore";
 import { useCareerCarousel } from "./useCareerCarousel";
 
 const prefersReducedMotion = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
@@ -88,6 +89,8 @@ export default function GrowthOverview({ recent, careers, documents, onYear, onS
   const area = pins.length > 1 ? `${route} L${pins.at(-1)!.x * 10},400 L${pins[0].x * 10},400 Z` : "";
   return <section ref={rootRef} className={`growth-overview archive-grid ${playing ? "is-celebrating" : ""}`} aria-label="나의 성장">
     <div className="archive-hero">
+      <ArchiveCore/>
+      <div className="core-range"><i/>{stats.first && stats.first !== visible.at(-1)!.year ? stats.first + " — " : ""}{visible.at(-1)!.year}</div>
       <h2>나의 성장 기록</h2>
       <dl>
           {counters.map((counter, index) => <div key={counter.label}>
