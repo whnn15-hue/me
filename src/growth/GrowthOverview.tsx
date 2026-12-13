@@ -4,9 +4,8 @@ import { careerCategoryLabel, careerOrganization } from "../../shared/career-org
 import type { Career, DocumentRecord } from "../types";
 import { displayText } from "../display";
 import { growthJourney, growthModel, seoulToday } from "./growth-model";
-import { AchievementReel, Burst, CountUp } from "./Celebration";
+import { AchievementReel, CountUp } from "./Celebration";
 import { celebrationStats, INTRO_TIMELINE, markIntroPlayed, pickAchievements, shouldPlayIntro } from "./celebration";
-import ArchiveCore from "./ArchiveCore";
 import { useCareerCarousel } from "./useCareerCarousel";
 
 const prefersReducedMotion = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
@@ -55,10 +54,8 @@ export default function GrowthOverview({ recent, careers, documents, onYear, onS
   const stats = useMemo(() => celebrationStats(model, documents), [model, documents]);
   // A fresh random three each time home opens.
   const achievements = useMemo(() => pickAchievements(careers, documents, today), [careers, documents, today]);
-  const latestPin = pins.find(point => point.year === latest) ?? pins.at(-1);
   // Once-per-session celebration; reduced motion always shows the final state.
   const [playing, setPlaying] = useState(() => shouldPlayIntro(session(), prefersReducedMotion(), hasVisibleRecords));
-  const [burst, setBurst] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => {
     // A changed slide can remove the focused title without dispatching blur.
@@ -66,18 +63,18 @@ export default function GrowthOverview({ recent, careers, documents, onYear, onS
     setBannerFocused(Boolean(focused?.matches(":focus-visible") && bannerRef.current?.contains(focused)));
   }, [milestone?.id, model]);
   const finish = useCallback(() => {
-    setPlaying(false); setBurst(false);
+    setPlaying(false);
     // Jump every running CSS animation to its end state instead of removing it.
     rootRef.current?.getAnimations({ subtree: true }).forEach(animation => { try { animation.finish(); } catch { /* Infinite or idle animations stay as they are. */ } });
   }, []);
   useEffect(() => {
     if (!playing) return;
     markIntroPlayed(session());
-    const timers = [window.setTimeout(() => setBurst(true), INTRO_TIMELINE.burst), window.setTimeout(() => { setPlaying(false); setBurst(false); }, INTRO_TIMELINE.done)];
+    const timer = window.setTimeout(() => setPlaying(false), INTRO_TIMELINE.done);
     const skip = () => finish();
     const hidden = () => { if (document.hidden) finish(); };
     window.addEventListener("keydown", skip); window.addEventListener("pointerdown", skip); document.addEventListener("visibilitychange", hidden);
-    return () => { timers.forEach(window.clearTimeout); window.removeEventListener("keydown", skip); window.removeEventListener("pointerdown", skip); document.removeEventListener("visibilitychange", hidden); };
+    return () => { window.clearTimeout(timer); window.removeEventListener("keydown", skip); window.removeEventListener("pointerdown", skip); document.removeEventListener("visibilitychange", hidden); };
   }, [playing, finish]);
   const counters = [
     { label: "누적 이력", value: stats.total, unit: "건", Icon: Layers3 },
@@ -89,12 +86,15 @@ export default function GrowthOverview({ recent, careers, documents, onYear, onS
   const area = pins.length > 1 ? `${route} L${pins.at(-1)!.x * 10},400 L${pins[0].x * 10},400 Z` : "";
   return <section ref={rootRef} className={`growth-overview archive-grid ${playing ? "is-celebrating" : ""}`} aria-label="나의 성장">
     <div className="archive-hero">
-      <ArchiveCore/>
-      <div className="core-range"><i/>{stats.first && stats.first !== visible.at(-1)!.year ? stats.first + " — " : ""}{visible.at(-1)!.year}</div>
-      <h2>나의 성장 기록</h2>
+      <header>
+        <h2>나의 성장 기록</h2>
+        <span className="archive-period">
+          {stats.first && stats.first !== visible.at(-1)!.year && stats.first + "년 – "}{visible.at(-1)!.year}년
+        </span>
+      </header>
       <dl>
           {counters.map((counter, index) => <div key={counter.label}>
-            <dt><counter.Icon size={16}/>{counter.label}</dt>
+            <dt><counter.Icon size={21} strokeWidth={1.7} aria-hidden="true"/>{counter.label}</dt>
             <dd><CountUp value={counter.value} play={playing} delay={INTRO_TIMELINE.counters + index * INTRO_TIMELINE.counterStagger} duration={INTRO_TIMELINE.counterDuration}/><span className="visually-hidden">{counter.value.toLocaleString("ko-KR")}</span><small>{counter.unit}</small></dd>
           </div>)}
       </dl>
@@ -104,8 +104,7 @@ export default function GrowthOverview({ recent, careers, documents, onYear, onS
         <div className="chart-mode">{["누적", "연도별"].map((label,i)=><button key={label} aria-pressed={annual === !!i} onClick={()=>setAnnual(!!i)}>{label}</button>)}</div>
       </header>
       <div className="plot-scroll">
-      <div className="plot" style={{minWidth: pins.length * 44}}>
-        {hasVisibleRecords && latestPin && <Burst fire={burst} x={latestPin.x} y={latestPin.y}/>}
+      <div className="plot" style={{minWidth: `calc(${pins.length} * var(--year-width, 44px))`}}>
         {pins.length > 1 && <svg className={`chart-line atlas-route ${hasVisibleRecords ? "" : "is-empty"}`} viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id={`${id}-trail`} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="var(--ui-accent)"/><stop offset=".55" stopColor="var(--ui-accent)"/><stop offset="1" stopColor="var(--ui-accent-ink)"/></linearGradient>
@@ -114,7 +113,7 @@ export default function GrowthOverview({ recent, careers, documents, onYear, onS
                 stopped short: with non-scaling strokes the dash is measured in screen pixels,
                 which exceed the 1000-unit pathLength on wide screens. */}
             <clipPath id={`${id}-reveal`} clipPathUnits="userSpaceOnUse"><rect className="atlas-reveal" x="-20" y="-40" width="1040" height="480"/></clipPath>
-            <linearGradient id={`${id}-area`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--ui-accent)" stopOpacity=".32"/><stop offset="1" stopColor="var(--ui-accent)" stopOpacity="0"/></linearGradient>
+            <linearGradient id={`${id}-area`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--ui-accent)" stopOpacity=".19"/><stop offset="1" stopColor="var(--ui-accent)" stopOpacity="0"/></linearGradient>
           </defs>
           {hasVisibleRecords && <path className="atlas-area" d={area} fill={`url(#${id}-area)`}/>}
           {hasVisibleRecords && <g clipPath={`url(#${id}-reveal)`}><path className="chart-curve" d={route} stroke={`url(#${id}-trail)`}/></g>}
