@@ -53,14 +53,10 @@
   font-variant-numeric: tabular-nums;
 }
 .app-shell .career-workbench .career-collections button.active {
-  color: #103d32;
-  border-color: var(--ui-accent);
-  background: var(--ui-accent);
   box-shadow: none;
 }
 .app-shell .career-workbench .career-collections button.active > span {
-  color: #103d32;
-  background: rgb(255 255 255 / .4);
+  color: inherit;
   font-weight: 750;
 }
 .app-shell .career-workbench .career-collections button:hover:not(.active) {

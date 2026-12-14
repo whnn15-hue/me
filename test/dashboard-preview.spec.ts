@@ -38,3 +38,23 @@ test("archive dashboard uses isolated data and browses careers and evidence", as
   await expect(page).toHaveURL(/#materials$/);
   expect(unexpected).toEqual([]);
 });
+
+test("desktop controls use neutral colors and the growth plot retains mint", async ({page}) => {
+  await page.emulateMedia({colorScheme:"light", reducedMotion:"reduce"});
+  await page.goto("/");
+  const add = page.locator(".header-create");
+  const current = page.locator(".tree-parent .nav-item.active");
+  const marker = page.locator(".chart-point:not(.is-latest) > span").first();
+  await expect(add).toHaveCSS("background-color", "rgb(32, 33, 36)");
+  await expect(current).toHaveCSS("background-color", "rgb(239, 241, 244)");
+  await expect(marker).toHaveCSS("border-top-color", "rgb(38, 185, 154)");
+  await page.emulateMedia({colorScheme:"dark"});
+  await expect(add).toHaveCSS("background-color", "rgb(222, 222, 222)");
+  await expect(current).toHaveCSS("background-color", "rgb(51, 53, 56)");
+  await expect(marker).toHaveCSS("border-top-color", "rgb(68, 199, 170)");
+  await page.getByRole("navigation",{name:"주 메뉴"}).getByRole("button",{name:"경력 아카이브",exact:true}).click();
+  const count = page.locator(".career-collections button.active > span");
+  await expect(count).toHaveCSS("color", "rgb(243, 244, 246)");
+  await page.emulateMedia({colorScheme:"light"});
+  await expect(count).toHaveCSS("color", "rgb(32, 33, 36)");
+});
