@@ -1,14 +1,3 @@
-:root[data-theme="light"] {
-  --ui-canvas:#f7f8f8; --ui-inset:#f3f6f5; --ui-border:#e1e9e6; --ui-text:#1c2c29;
-  --ui-subtle:#60716d; --ui-muted:#506460; --ui-solid:#104c40;
-  --ui-accent:#199e80; --ui-accent-ink:#08765e; --ui-accent-soft:#e5f5ef;
-}
-:root[data-theme="dark"] {
-  --ui-canvas:#141918; --ui-surface:#1c2422; --ui-inset:#252f2c; --ui-border:#303d39;
-  --ui-text:#eef4f2; --ui-muted:#bfd0ca; --ui-subtle:#a0b3ac; --ui-solid:#89ddc3;
-  --ui-on-solid:#0b3026; --ui-accent:#55bfa2; --ui-accent-ink:#82dabb;
-  --ui-accent-soft:#223e35; --ui-accent-line:#355f52;
-}
 .app-shell { --gutter:clamp(22px,2.8vw,54px); background:var(--ui-canvas) }
 .app-shell .main-shell .main-content {padding:28px var(--gutter) 40px}
 .app-shell .main-shell .topbar {position:sticky;top:0;z-index:20;background:var(--ui-surface); padding-inline:var(--gutter);height:76px;gap:16px}
@@ -36,7 +25,7 @@
 .app-shell .topbar .header-search .header-search-field button {order:-1;background:none;color:var(--ui-muted);width:22px}
 .app-shell .topbar .header-search-field input {flex:1;min-width:0}
 .app-shell .button.primary {background:var(--ui-solid);color:var(--ui-on-solid);border-color:transparent;border-radius:10px}
-.app-shell .button.primary:hover {filter:brightness(1.14)}
+.app-shell .button.primary:hover {background:color-mix(in srgb,var(--ui-solid) 88%,var(--ui-surface))}
 .app-shell .topbar .header-create {height:41px;font-size:14px;padding-inline:17px}
 .app-shell .home-secondary-actions .button {display:none}
 .app-shell .home-dashboard.home-focus {display:grid;gap:18px}
@@ -54,7 +43,7 @@
 .archive-hero dt {font-size:14px;font-weight:500;color:var(--ui-muted)}
 .archive-hero dt svg {
   position:absolute;left:var(--indent);top:50%;transform:translateY(-50%);
-  background:var(--ui-accent-soft);color:var(--ui-accent-ink);border-radius:50%;padding:12px;width:45px;height:45px;
+  background:var(--ui-inset);color:var(--ui-muted);border-radius:50%;padding:12px;width:45px;height:45px;
 }
 .archive-hero dd {margin:6px 0 0;font-size:30px;line-height:1.1;font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .archive-hero dd small {margin-left:5px;font-size:14px;font-weight:450;color:var(--ui-subtle)}
@@ -66,16 +55,17 @@
 .archive-card header button,.career-carousel-controls {font-size:13px;color:var(--ui-subtle);gap:4px}
 .chart-mode {display:flex;background:var(--ui-inset);border-radius:10px;padding:3px}
 .chart-mode button {justify-content:center;padding:6px 12px;border-radius:8px;font-weight:500}
-.chart-mode button[aria-pressed=true] {background:var(--ui-surface);color:var(--ui-accent-ink);font-weight:650;box-shadow:0 1px 4px #16392b19}
+.chart-mode button[aria-pressed=true] {background:var(--ui-surface);color:var(--ui-accent-ink);font-weight:650;box-shadow:0 1px 4px #10111416}
 .plot-scroll {overflow-x:auto;padding:22px 0 40px}
-.plot {position:relative;height:226px;background:linear-gradient(0deg,var(--ui-border) 1px,transparent 1px) left bottom/100% 25%}
+/* Keep mint local to the data series, including the SVG gradient stops. */
+.plot {--ui-accent:var(--ui-chart);--ui-accent-ink:var(--ui-chart-ink);position:relative;height:226px;background:linear-gradient(0deg,var(--ui-border) 1px,transparent 1px) left bottom/100% 25%}
 .chart-line {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .chart-curve {fill:none;vector-effect:non-scaling-stroke;stroke-width:2.5;stroke-linecap:round}
 .chart-point {position:absolute;top:0;height:100%;transform:translateX(-50%);width:10%;color:var(--ui-text);font-size:13px;opacity:1}
 .chart-point span {position:absolute;top:calc(var(--y) - 6px);left:50%;margin-left:-6px;width:12px;height:12px;border:2.5px solid var(--ui-accent);background:var(--ui-surface);border-radius:100%}
 .chart-point b {position:absolute;bottom:13px;left:50%;transform:translateX(-50%);font-weight:600;font-size:14px}
 .chart-point small {position:absolute;bottom:-34px;left:50%;transform:translateX(-50%);color:var(--ui-subtle);font-size:13px}
-.chart-point:is(.is-latest,:enabled:hover,:focus-visible) span {background:var(--ui-accent-ink);border-color:var(--ui-surface);box-shadow:0 0 0 6px #1ab49625}
+.chart-point:is(.is-latest,:enabled:hover,:focus-visible) span {background:var(--ui-accent-ink);border-color:var(--ui-surface);box-shadow:0 0 0 6px color-mix(in srgb,var(--ui-chart) 16%,transparent)}
 .chart-point:is(.is-latest,:enabled:hover,:focus-visible) b {background:var(--ui-accent-ink);color:var(--ui-surface);padding:5px 10px;border-radius:8px;bottom:17px}
 .chart-point:is(.is-latest,:enabled:hover) small {font-weight:650;color:var(--ui-accent-ink)}
 .chart-empty {position:relative;display:grid;place-items:center;gap:14px;padding:40px 0;background:var(--ui-surface)}
@@ -92,7 +82,8 @@
 .recent-entry strong,.spotlight-title,.atlas-reel-title {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:15px;font-weight:550}
 .recent-entry time,.recent-entry small {font-size:12px;color:var(--ui-subtle);font-weight:400}
 .recent-entry small {display:block;margin-top:3px}
-.recent-entry:hover strong,.spotlight button:hover,.archive-grid .atlas-reel button:hover {color:var(--ui-accent-ink)}
+.recent-entry:hover strong,.spotlight-title:hover {text-decoration:underline;text-underline-offset:3px}
+.spotlight button:hover,.archive-grid .atlas-reel button:hover {color:var(--ui-accent-ink)}
 .spotlight {gap:18px;padding-block:18px}
 .career-carousel-meta {color:var(--ui-subtle);font-size:12px;gap:10px;margin-bottom:6px}
 .career-carousel-meta span:first-child {color:var(--ui-accent-ink);font-weight:600}
@@ -106,12 +97,12 @@
 @media(min-width:951px){.archive-grid .atlas-reel li+li {border-left:1px solid var(--ui-border);padding-left:16px}}
 @media(max-width:950px){.archive-grid .atlas-reel-grade {margin-left:auto}}
 .archive-grid .atlas-reel button {padding:12px 4px;gap:9px;width:100%}
-.archive-grid .atlas-reel-icon {color:#bb872f}
+.archive-grid .atlas-reel-icon {color:var(--ui-muted)}
 .archive-grid .atlas-reel-grade {white-space:nowrap;font-variant-numeric:tabular-nums}
 .app-shell :is(.materials-heading,.projects-heading,.research-heading,.page-heading) h1 {font-size:25px;letter-spacing:-.045em;color:var(--ui-text)}
 .app-shell .career-workbench .career-list {background:var(--ui-surface);border-radius:16px}
-.app-shell .drawer-backdrop {background:rgb(8 36 30 / .22)}
-.app-shell .detail-drawer {width:min(520px,100vw);background:var(--ui-surface);box-shadow:-8px 0 40px #06261c12}
+.app-shell .drawer-backdrop {background:rgb(18 20 25 / .22)}
+.app-shell .detail-drawer {width:min(520px,100vw);background:var(--ui-surface);box-shadow:-8px 0 40px #11131812}
 .app-shell .detail-documents .attached-document {width:100%}
 .pdf-evidence {font-size:13px;color:var(--ui-muted);margin-block:8px}
 .pdf-evidence button,.pdf-evidence div {display:flex;gap:7px;align-items:center;justify-content:center;padding:6px;color:var(--ui-accent-ink)}

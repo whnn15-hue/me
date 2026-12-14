@@ -23,11 +23,11 @@ test('visible theme controls override the OS, persist, and sync between desktop 
   await expect(root).toHaveCSS('background-color','rgb(20, 20, 20)');
   await page.emulateMedia({colorScheme:'dark'});
   await modes.getByRole('button',{name:'라이트',exact:true}).click();
-  await expect(root).toHaveCSS('background-color','rgb(243, 243, 243)');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#f3f3f3');
+  await expect(root).toHaveCSS('background-color','rgb(247, 248, 250)');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#f7f8fa');
   await page.reload();
   await expect(modes.getByRole('button',{name:'라이트',exact:true})).toHaveAttribute('aria-pressed','true');
-  await expect(root).toHaveCSS('background-color','rgb(243, 243, 243)');
+  await expect(root).toHaveCSS('background-color','rgb(247, 248, 250)');
   // A second tab follows saved preferences, while each tab resolves its own OS mode.
   const second=await context.newPage();
   await second.emulateMedia({colorScheme:'light'});
@@ -38,13 +38,13 @@ test('visible theme controls override the OS, persist, and sync between desktop 
   await expect(second.locator('.main-shell')).toHaveCSS('background-color','rgb(20, 20, 20)');
   await modes.getByRole('button',{name:'시스템',exact:true}).click();
   await expect(root).toHaveCSS('background-color','rgb(20, 20, 20)');
-  await expect(second.locator('.main-shell')).toHaveCSS('background-color','rgb(243, 243, 243)');
+  await expect(second.locator('.main-shell')).toHaveCSS('background-color','rgb(247, 248, 250)');
   await expect(secondModes.getByRole('button',{name:'시스템',exact:true})).toHaveAttribute('aria-pressed','true');
   await second.close();
   // Standard keyboard focus can activate the control as well.
   await modes.getByRole('button',{name:'라이트',exact:true}).focus();
   await page.keyboard.press('Enter');
-  await expect(root).toHaveCSS('background-color','rgb(243, 243, 243)');
+  await expect(root).toHaveCSS('background-color','rgb(247, 248, 250)');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(await (await page.request.get('/api/data')).json()).toEqual(original);
   expect(await (await page.request.get('/api/workspace')).json()).toEqual(originalWorkspace);
@@ -75,9 +75,9 @@ test('desktop palette follows the system live across all workspaces without losi
   const originalWorkspace=await (await page.request.get('/api/workspace')).json();
   const main=page.getByRole('navigation',{name:'주 메뉴',exact:true});
   const root=page.locator('.main-shell');
-  await expect(root).toHaveCSS('background-color','rgb(243, 243, 243)');
+  await expect(root).toHaveCSS('background-color','rgb(247, 248, 250)');
   await expect(page.getByRole('region',{name:'기록 달력',exact:true})).toHaveCount(0);
-  await expect(page.locator('.atlas-panel')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(page.locator('.archive-card.graph')).toHaveCSS('background-color','rgb(255, 255, 255)');
   await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({path:'/tmp/introduce-me-neutral-light.png',animations:'disabled'});
   await page.getByRole('button',{name:'경력 추가',exact:true}).click();
@@ -91,7 +91,7 @@ test('desktop palette follows the system live across all workspaces without losi
   await expect(title).toHaveCSS('color','rgb(237, 237, 237)');
   await page.screenshot({path:'/tmp/introduce-me-dark-editor.png',animations:'disabled'});
   await editor.getByRole('button',{name:'취소',exact:true}).click();
-  await expect(page.locator('.atlas-panel')).toHaveCSS('background-color','rgb(32, 32, 32)');
+  await expect(page.locator('.archive-card.graph')).toHaveCSS('background-color','rgb(32, 32, 32)');
   await page.screenshot({path:'/tmp/introduce-me-neutral-dark.png',animations:'disabled'});
   // Every tab uses the same semantic surfaces, including its editor.
   for(const [tab,add,dialog] of [['학교','수업 추가','새 수업 기록'],['교안','자료 추가','자료 추가']]){
@@ -116,8 +116,8 @@ test('desktop palette follows the system live across all workspaces without losi
   await page.reload();
   await expect(root).toHaveCSS('background-color','rgb(20, 20, 20)');
   await page.emulateMedia({colorScheme:'light'});
-  await expect(root).toHaveCSS('background-color','rgb(243, 243, 243)');
-  await expect(page.locator('.atlas-panel')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(root).toHaveCSS('background-color','rgb(247, 248, 250)');
+  await expect(page.locator('.archive-card.graph')).toHaveCSS('background-color','rgb(255, 255, 255)');
   expect(await (await page.request.get('/api/data')).json()).toEqual(original);
   expect(await (await page.request.get('/api/workspace')).json()).toEqual(originalWorkspace);
   expect(errors).toEqual([]);
