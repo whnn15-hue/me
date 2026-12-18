@@ -39,6 +39,8 @@ export const approvedEvidenceTitleMatchArchives: readonly string[] = Object.free
 
 /** Separately approved batches may also add the reviewed new career records. */
 export const approvedEvidenceNewCareerArchives: readonly string[] = Object.freeze([
+  // 2026-12-18: owner sent the 2026 game culture class research collaboration teacher selection notice + plan + program guide.
+  "004def87d69d8a81f8210087da88d3cb2903c708a8cb8c6adfed5a5bccf27eb7",
   // 2026-12-09: owner sent the 2026 Daegu future school class leader (1st cohort) meeting notice + member list.
   "09d5d42721edf029daee06c9e45c8d1efbe6012690fc76a61dd361ada11e7dd5",
   // 2026-12-07: owner sent the 2026 teacher reading PLC (책축제 지원, representative) result-submission notice + team list.
