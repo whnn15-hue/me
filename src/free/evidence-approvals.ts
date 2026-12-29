@@ -39,6 +39,8 @@ export const approvedEvidenceTitleMatchArchives: readonly string[] = Object.free
 
 /** Separately approved batches may also add the reviewed new career records. */
 export const approvedEvidenceNewCareerArchives: readonly string[] = Object.freeze([
+  // 2026-12-29: owner sent the bookstore link of a co-authored ebook; saved product page as evidence.
+  "15d8c220cdb02154494fd9074a21a930676c1628af1fd44021a35d01522241bd",
   // 2026-12-22: owner sent the 2027 elementary KB support team selection notice + member list.
   "b9adbe8a727b636bdb9258b5660085a9a77bd72922bce1070aaf05bda20185f6",
   // 2026-12-18: owner sent the 2026 game culture class research collaboration teacher selection notice + plan + program guide.
