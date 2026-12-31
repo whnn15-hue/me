@@ -39,6 +39,8 @@ export const approvedEvidenceTitleMatchArchives: readonly string[] = Object.free
 
 /** Separately approved batches may also add the reviewed new career records. */
 export const approvedEvidenceNewCareerArchives: readonly string[] = Object.freeze([
+  // 2026-12-31: owner sent two award certificates (class innovation contest, policy short-form video contest).
+  "cd7656e55656f4b3339ac91175b3f110c9f393f0e7f0db777a24aca138ebf999",
   // 2026-12-29: owner sent the bookstore link of a co-authored ebook; saved product page as evidence.
   "15d8c220cdb02154494fd9074a21a930676c1628af1fd44021a35d01522241bd",
   // 2026-12-22: owner sent the 2027 elementary KB support team selection notice + member list.
@@ -69,6 +71,8 @@ export const approvedEvidenceNewCareerArchives: readonly string[] = Object.freez
 
 /** Only these reviewed batches may apply source-backed career corrections. */
 export const approvedEvidenceDetailArchives: readonly string[] = Object.freeze([
+  // 2026-12-31: owner sent two award certificates (class innovation contest, policy short-form video contest).
+  "cd7656e55656f4b3339ac91175b3f110c9f393f0e7f0db777a24aca138ebf999",
   // 2026-12-01: same 3rd-grade certificate batch; appends the certificate note only.
   "712dd6f7e46a33f027dec11095b59b5707e1250791f70734ba41d4b24ef53fe1",
   // 2026-12-01: same certificate batch; sets the award date and appends the certificate note (title untouched).
