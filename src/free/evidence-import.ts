@@ -363,6 +363,11 @@ export async function applyEvidenceImport(
     for (const item of incoming) item.links = plan.links[item.document.id];
     // A title-matched career has a different live ID; approved details follow it.
     if (automaticTitleMatch) approvedDetails = approvedDetails.map(item => ({ ...item, careerId: plan.careerTargets?.[item.careerId] ?? item.careerId }));
+    // For a proposal with keywords, details describe a reused record only: a newly
+    // created career already holds the same reviewed facts.
+    else if (prepared.careerMatches?.length) approvedDetails = approvedDetails.flatMap(item =>
+      !prepared.careerMatches!.some(match => match.careerId === item.careerId) ? [item]
+        : plan.careerTargets?.[item.careerId] ? [{ ...item, careerId: plan.careerTargets[item.careerId] }] : []);
     approvedCareers = plan.newCareerIds.map(id => normalizeCareer({
       ...automaticInput.careers.find(career => career.id === id), id,
       documentIds: [], evidenceStatus: "later", verified: false,

@@ -1,6 +1,7 @@
 import type { Career } from "../types";
 import type { EvidenceCareerMatch, PreparedEvidenceImport } from "./evidence-import";
 import { approvedEvidenceArchives, approvedEvidenceDocumentArchives, approvedEvidenceNewCareerArchives, approvedEvidenceDetailArchives, approvedEvidenceLinkArchives, approvedEvidenceResearchArchives, approvedEvidenceTitleMatchArchives } from "./evidence-approvals";
+import { careerSection } from "../../shared/career-organization.mjs";
 
 /** A URL parameter or a flag inside an imported ZIP cannot grant approval. */
 export async function evidenceImportApproval(file: File): Promise<{ allowNewCareers: boolean; allowCareerDetails: boolean; allowLinkCorrections: boolean; documentOnly: boolean; titleMatch: boolean; research: boolean } | null> {
@@ -34,14 +35,20 @@ export function sameEvidenceCareer(before: Pick<Career, "id" | "title" | "startD
     && !(before.startDate && now.startDate && before.startDate.slice(0, 4) !== now.startDate.slice(0, 4));
 }
 
+const fold = (value: string) => identity(value.normalize("NFKC"));
+
+/** Current careers of that year whose title has every reviewed keyword. */
+function keywordMatches(current: Career[], match: EvidenceCareerMatch): Career[] {
+  const words = match.titleIncludes.map(fold);
+  if (!words.length || words.some(word => !word)) return [];
+  return current.filter(career => career.startDate?.slice(0, 4) === match.year && words.every(word => fold(career.title).includes(word)));
+}
+
 /** The one current career with the same title (NFKC, ignoring spaces and
  * separators) and the same start year; anything else is ambiguous. */
 function titleMatchedCareer(before: Career, current: Career[], match?: EvidenceCareerMatch): Career | null {
-  const fold = (value: string) => identity(value.normalize("NFKC"));
   if (match) {
-    const words = match.titleIncludes.map(fold);
-    if (words.some(word => !word)) return null;
-    const found = current.filter(career => career.startDate?.slice(0, 4) === match.year && words.every(word => fold(career.title).includes(word)));
+    const found = keywordMatches(current, match);
     return found.length === 1 ? found[0] : null;
   }
   const title = fold(before.title), year = before.startDate?.slice(0, 4);
@@ -98,6 +105,8 @@ export function automaticEvidencePlan(prepared: PreparedEvidenceImport, current:
   const archived = new Map(prepared.careers.map(career => [career.id, career]));
   const links: Record<string, string[]> = {};
   const creating = new Set<string>();
+  // Set only for proposals with reviewed keywords that reuse a current record.
+  const careerTargets: Record<string, string> = {};
   for (const document of prepared.documents) {
     if (!document.recordIds.length) return null;
     const targets: string[] = [];
@@ -112,15 +121,19 @@ export function automaticEvidencePlan(prepared: PreparedEvidenceImport, current:
           && sameEvidenceCareer({ ...before, title: correctedTitle.after }, now))) return null;
         targets.push(now.id);
       } else if (proposed.has(id) && allowNewCareers) {
-        const matches = current.filter(candidate => sameNewCareer(before, candidate));
+        // Reviewed keywords also find the owner's own differently titled record of
+        // the same kind, so an award is attached there instead of duplicated.
+        const match = prepared.careerMatches?.find(item => item.careerId === id);
+        const similar = new Set(match ? keywordMatches(current, match).filter(candidate => careerSection(candidate) === careerSection(before)) : []);
+        const matches = current.filter(candidate => similar.has(candidate) || sameNewCareer(before, candidate));
         if (matches.length > 1) return null;
-        if (matches.length) targets.push(matches[0].id);
+        if (matches.length) { targets.push(matches[0].id); if (match) careerTargets[id] = matches[0].id; }
         else { creating.add(id); targets.push(id); }
       } else return null;
     }
     links[document.id] = [...new Set(targets)];
   }
-  return { links, newCareerIds: [...creating] };
+  return { links, newCareerIds: [...creating], ...(Object.keys(careerTargets).length ? { careerTargets } : {}) };
 }
 
 export function automaticEvidenceLinks(prepared: PreparedEvidenceImport, current: Career[]): Record<string, string[]> | null {
